@@ -1,0 +1,20 @@
+# Dependências
+node_modules/
+
+# Build
+dist/
+backend/dist/
+frontend/dist/
+
+# Banco local (SQLite)
+backend/prisma/dev.db
+backend/prisma/dev.db-journal
+
+# Ambiente / segredos
+.env
+.env.*
+!.env.example
+
+# Logs / SO
+*.log
+.DS_Store

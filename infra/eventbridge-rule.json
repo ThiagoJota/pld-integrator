@@ -1,0 +1,13 @@
+{
+  "Name": "eguardian-integration-daily-cron",
+  "ScheduleExpression": "cron(0 2 * * ? *)",
+  "Description": "Dispara transferência S3 → Eguardian diariamente às 02:00 UTC",
+  "State": "ENABLED",
+  "Targets": [
+    {
+      "Id": "eguardian-integration-api",
+      "Arn": "arn:aws:lambda:us-east-1:ACCOUNT_ID:function:eguardian-integration-trigger",
+      "Input": "{\"triggeredBy\": \"CRON\"}"
+    }
+  ]
+}

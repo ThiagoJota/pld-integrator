@@ -1,0 +1,50 @@
+# Ambiente de teste/demo — sobe Postgres + backend + frontend (Nginx).
+# Modo funcional: sem AWS/SFTP reais; a base é alimentada com dados de exemplo.
+# Acesso: http://<IP-da-VM>:8080
+version: '3.9'
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: eguardian_integration
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres']
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    environment:
+      NODE_ENV: production
+      PORT: 3001
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-postgres}@postgres:5432/eguardian_integration
+      # Alimenta a base no boot com catálogo + tenants + exemplos (demo).
+      SEED_ON_BOOT: 'true'
+      # Demo: sem AWS real. Valores fictícios só para satisfazer a config.
+      AWS_REGION: ${AWS_REGION:-us-east-1}
+      S3_BUCKET_NAME: ${S3_BUCKET_NAME:-demo-bucket}
+      S3_VIEWS_PREFIX: ${S3_VIEWS_PREFIX:-eguardian/views/}
+      CORS_ORIGIN: ${CORS_ORIGIN:-*}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  web:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - '${WEB_PORT:-8080}:80'
+    depends_on:
+      - backend
+
+volumes:
+  postgres_data:

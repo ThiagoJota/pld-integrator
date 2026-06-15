@@ -1,0 +1,120 @@
+// ⚠️ SCHEMA LOCAL (SQLite) — para desenvolvimento sem instalar Postgres.
+// O schema de produção (Postgres com enums) está em prisma/schema.postgres.prisma.
+// Os valores de enum viram String aqui; as constantes equivalentes estão em src/db-enums.ts.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Tenant {
+  id             String   @id @default(cuid())
+  name           String   @unique // TenantName: SCD | SUB
+  label          String
+  sftpHost       String
+  sftpPort       Int      @default(22)
+  sftpUser       String
+  sftpSecretArn  String
+  sftpRemotePath String
+  active         Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  integrations   FileIntegration[]
+  executions     Execution[]
+  schedules      Schedule[]
+
+  @@map("tenants")
+}
+
+model Schedule {
+  id             String    @id @default(cuid())
+  name           String
+  cronExpression String
+  timezone       String    @default("America/Sao_Paulo")
+  tenantId       String?
+  active         Boolean   @default(true)
+  lastRunAt      DateTime?
+  nextRunAt      DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  tenant Tenant? @relation(fields: [tenantId], references: [id])
+
+  @@map("schedules")
+}
+
+// Catálogo de views reconhecidas pelo eGuardian. Apenas referência (enriquecível).
+model View {
+  id          String   @id @default(cuid())
+  name        String
+  baseName    String   @unique // nome base reconhecido pelo eGuardian (ex: VIEW_INTEG_MOVFIN_AUX)
+  recordType  String   @default("CADASTRAL") // RecordType: CADASTRAL | TRANSACIONAL
+  description String?
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  integrations FileIntegration[]
+
+  @@map("views")
+}
+
+// Arquivo concreto a integrar: uma view do catálogo + sufixo + roteamento de tenant.
+// Pode haver várias integrações para a mesma view (uma por produto/sufixo).
+// Nome esperado: {view.baseName}_{YYYYMMDD}_{suffix}.txt
+model FileIntegration {
+  id          String   @id @default(cuid())
+  viewId      String
+  suffix      String // texto após a data (ex: MANDALA, CONTA_CORRENTE)
+  routingMode String   @default("FIXED") // RoutingMode: FIXED | BY_FILENAME (token SCD/SUB no nome)
+  tenantId    String? // tenant fixo (usado quando routingMode = FIXED)
+  description String?
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  view           View            @relation(fields: [viewId], references: [id], onDelete: Cascade)
+  tenant         Tenant?         @relation(fields: [tenantId], references: [id])
+  executionFiles ExecutionFile[]
+
+  @@unique([viewId, suffix])
+  @@map("file_integrations")
+}
+
+model Execution {
+  id          String    @id @default(cuid())
+  triggeredBy String // TriggerType: CRON | MANUAL | S3_EVENT
+  tenantId    String?
+  status      String    @default("RUNNING") // ExecutionStatus: RUNNING | SUCCESS | PARTIAL | ERROR
+  startedAt   DateTime  @default(now())
+  finishedAt  DateTime?
+  errorMessage String?
+
+  tenant Tenant? @relation(fields: [tenantId], references: [id])
+  files  ExecutionFile[]
+
+  @@map("executions")
+}
+
+model ExecutionFile {
+  id            String    @id @default(cuid())
+  executionId   String
+  integrationId String
+  s3Key         String
+  productName   String? // produto extraído do nome (ex: MANDALA)
+  referenceDate String? // data extraída do nome (YYYY-MM-DD)
+  status        String // FileStatus: SUCCESS | ERROR | SKIPPED
+  errorMessage  String?
+  transferredAt DateTime?
+  fileSize      BigInt?
+
+  execution   Execution       @relation(fields: [executionId], references: [id])
+  integration FileIntegration @relation(fields: [integrationId], references: [id])
+
+  @@map("execution_files")
+}

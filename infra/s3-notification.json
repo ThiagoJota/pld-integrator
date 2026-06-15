@@ -1,0 +1,18 @@
+{
+  "_comment": "Configurar no bucket S3 via AWS Console ou Terraform. Aponta para SNS/SQS que chama o webhook da API.",
+  "LambdaFunctionConfigurations": [
+    {
+      "Id": "eguardian-views-upload-trigger",
+      "LambdaFunctionArn": "arn:aws:lambda:us-east-1:ACCOUNT_ID:function:eguardian-s3-notifier",
+      "Events": ["s3:ObjectCreated:*"],
+      "Filter": {
+        "Key": {
+          "FilterRules": [
+            { "Name": "prefix", "Value": "eguardian/views/" },
+            { "Name": "suffix", "Value": ".txt" }
+          ]
+        }
+      }
+    }
+  ]
+}
