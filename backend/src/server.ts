@@ -1,5 +1,8 @@
 import Fastify from 'fastify'
 import cors from '@fastify/cors'
+import fastifyStatic from '@fastify/static'
+import fs from 'fs'
+import path from 'path'
 import { env } from './config/env'
 import { tenantRoutes } from './routes/tenants'
 import { viewRoutes } from './routes/views'
@@ -22,6 +25,21 @@ app.register(fileIntegrationRoutes, { prefix: '/api' })
 app.register(executionRoutes, { prefix: '/api' })
 app.register(webhookRoutes, { prefix: '/api' })
 app.register(scheduleRoutes, { prefix: '/api' })
+
+// Em deploy de serviço único, o backend também serve o frontend estático
+// (pasta ./public, gerada no build do Docker). Em dev local, a pasta não existe
+// e o frontend roda no Vite (:5173).
+const publicDir = path.join(process.cwd(), 'public')
+if (fs.existsSync(publicDir)) {
+  app.register(fastifyStatic, { root: publicDir, prefix: '/' })
+  // SPA fallback: rotas que não são /api caem no index.html.
+  app.setNotFoundHandler((req, reply) => {
+    if (req.raw.url?.startsWith('/api')) {
+      return reply.status(404).send({ message: 'Not found' })
+    }
+    return reply.sendFile('index.html')
+  })
+}
 
 app.setErrorHandler((error, req, reply) => {
   app.log.error(error)

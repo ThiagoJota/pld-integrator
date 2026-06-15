@@ -1,0 +1,33 @@
+# Blueprint do Render — serviço único (frontend + API) + Postgres gerenciado.
+# Modo demo: sem AWS/SFTP reais; a base sobe populada (SEED_ON_BOOT=true).
+databases:
+  - name: pld-integrator-db
+    databaseName: eguardian_integration
+    plan: free
+
+services:
+  - type: web
+    name: pld-integrator
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: SEED_ON_BOOT
+        value: 'true'
+      - key: DATABASE_URL
+        fromDatabase:
+          name: pld-integrator-db
+          property: connectionString
+      # Demo: valores fictícios só para satisfazer a config (sem AWS real).
+      - key: AWS_REGION
+        value: us-east-1
+      - key: S3_BUCKET_NAME
+        value: demo-bucket
+      - key: S3_VIEWS_PREFIX
+        value: eguardian/views/
+      - key: CORS_ORIGIN
+        value: '*'
